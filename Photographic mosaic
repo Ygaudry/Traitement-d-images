@@ -1,0 +1,40 @@
+import matplotlib.pyplot as plt
+import numpy as np
+import glob
+from skimage.transform import resize
+from skimage import io
+
+# Chargement de la grande image et d'une banque d'images
+big_img = io.imread('PPM/Baboon.512.ppm')
+thumbs = [io.imread(p) for p in glob.glob('kodak/*.png')]
+
+block_size = 20
+H = (big_img.shape[0] // block_size) * block_size
+W = (big_img.shape[1] // block_size) * block_size
+big_img = big_img[:H, :W]
+
+# Redimensionnement des miniatures et calcul de leur couleur moyenne
+thumbs_resized = [resize(t, (block_size, block_size), preserve_range=True).astype(np.uint8) for t in thumbs]
+thumbs_means = np.array([t.mean(axis=(0, 1)) for t in thumbs_resized])
+
+mean_img = np.zeros_like(big_img)
+mosaic_img = np.zeros_like(big_img)
+
+for i in range(0, H, block_size):
+    for j in range(0, W, block_size):
+        block = big_img[i:i+block_size, j:j+block_size]
+        b_mean = block.mean(axis=(0, 1))
+        
+        # Image constituée des moyennes
+        mean_img[i:i+block_size, j:j+block_size] = b_mean
+        
+        # Distance euclidienne avec les moyennes des miniatures
+        distances = np.linalg.norm(thumbs_means - b_mean, axis=1)
+        best_idx = np.argmin(distances)
+        mosaic_img[i:i+block_size, j:j+block_size] = thumbs_resized[best_idx]
+
+fig, ax = plt.subplots(1, 3, figsize=(15, 5))
+ax[0].imshow(big_img)
+ax[1].imshow(mean_img)
+ax[2].imshow(mosaic_img)
+plt.show()
